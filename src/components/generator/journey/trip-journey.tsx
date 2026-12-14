@@ -1213,6 +1213,18 @@ function Chip({
   children: ReactNode
   small?: boolean
 }) {
+  // Sans icône, la puce garde la place de la coche (14 px + 6 px d'écart),
+  // répartie de part et d'autre du texte : la choisir ne l'élargit plus, et
+  // ses voisines ne glissent plus de 20 px sous le doigt — ni ne passent à
+  // la ligne au moment où l'on visait la suivante.
+  const iconless = !on && !plus
+  const padding = small
+    ? iconless
+      ? 'px-[22px]'
+      : 'px-3'
+    : iconless
+      ? 'px-6'
+      : 'px-3.5'
   return (
     <button
       type="button"
@@ -1222,8 +1234,8 @@ function Chip({
         onClick()
       }}
       className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] font-extrabold transition-[transform,background-color,border-color] duration-150 hover:-translate-y-0.5 active:scale-95 ${
-        small ? 'min-h-[34px] px-3 text-[13px]' : 'min-h-10 px-3.5 text-sm'
-      } ${on ? 'bg-primary-soft border-primary text-primary-strong' : 'border-border-strong text-foreground bg-white'}`}
+        small ? 'min-h-[34px] text-[13px]' : 'min-h-10 text-sm'
+      } ${padding} ${on ? 'bg-primary-soft border-primary text-primary-strong' : 'border-border-strong text-foreground bg-white'}`}
     >
       {on && <IconCheck className="tj-pop size-3.5" stroke={3} />}
       {plus && <IconPlus className="size-3.5" stroke={2.6} />}

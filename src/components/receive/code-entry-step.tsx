@@ -24,6 +24,12 @@ import {
   type ShareErrorDescription,
 } from '@/components/receive/share-input'
 
+/**
+ * Retrait qui centre « 0000 0000 » dans le champ : huit chiffres tabulaires
+ * (`ch`), une espace (~0,3 em) et l'interlettrage de neuf caractères.
+ */
+const CODE_INPUT_INSET = 'max(0.5rem, calc((100% - 8ch - 1.92em) / 2))'
+
 /** Le presse-papiers est-il lisible sur demande (clic sur « Coller ») ? */
 function canReadClipboard(): boolean {
   return (
@@ -178,8 +184,13 @@ export function CodeEntryStep({
           placeholder="0000 0000"
           aria-invalid={invalid || undefined}
           aria-describedby={hintId}
+          // Texte aligné à gauche dans un bloc centré de la largeur du code :
+          // centré, chaque chiffre tapé faisait glisser les précédents d'un
+          // demi-caractère, et le premier ne tombait pas sur le premier « 0 »
+          // du modèle. Ici, chaque chiffre prend la place de son « 0 ».
+          style={{ paddingInline: CODE_INPUT_INSET }}
           className={cn(
-            'bg-card text-foreground placeholder:text-muted-foreground/40 h-[72px] w-full rounded-[18px] border-2 px-4 text-center font-mono text-[32px] font-semibold tracking-[0.18em] outline-none',
+            'bg-card text-foreground placeholder:text-muted-foreground/40 h-[72px] w-full rounded-[18px] border-2 text-left font-mono text-[32px] font-semibold tracking-[0.18em] tabular-nums outline-none',
             invalid
               ? 'border-destructive shadow-[0_0_0_4px_var(--destructive-soft)]'
               : 'border-primary focus:shadow-[0_0_0_4px_var(--primary-soft)]',

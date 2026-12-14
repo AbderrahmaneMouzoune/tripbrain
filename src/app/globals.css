@@ -552,3 +552,12 @@ input[type='datetime-local']::-webkit-date-and-time-value {
 [data-native] img {
   -webkit-user-drag: none;
 }
+
+/*
+ * Bandeau « pas de fichier ? » du guide de format, déjà refermé : masqué avant
+ * la première peinture par `GENERATOR_BANNER_BOOT_SCRIPT`, plutôt que d'être
+ * ajouté après l'hydratation en poussant le guide vers le bas.
+ */
+[data-generator-banner-hidden] [data-generator-banner] {
+  display: none;
+}
