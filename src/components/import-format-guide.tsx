@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -44,31 +44,60 @@ import { saveFile } from '@/lib/save-file'
  * guide sait déjà où se fabrique un itinéraire, et vient chercher un format.
  */
 const GENERATOR_BANNER_KEY = 'tripbrain:generator-banner'
+const GENERATOR_BANNER_EVENT = 'tripbrain:generator-banner'
+/** Posé sur <html> avant la première peinture quand le bandeau est refermé. */
+const GENERATOR_BANNER_HIDDEN_ATTR = 'data-generator-banner-hidden'
+
+/**
+ * Script à placer dans la page, avant le guide : il masque le bandeau
+ * (CSS de `globals.css`) avant même que la page s'affiche, pour qui l'a déjà
+ * refermé. Le bandeau peut ainsi être rendu par le serveur, à sa place.
+ */
+export const GENERATOR_BANNER_BOOT_SCRIPT = `try{if(localStorage.getItem('${GENERATOR_BANNER_KEY}')==='hidden')document.documentElement.setAttribute('${GENERATOR_BANNER_HIDDEN_ATTR}','')}catch(_){}`
+
+function readBannerHidden(): boolean {
+  try {
+    return window.localStorage.getItem(GENERATOR_BANNER_KEY) === 'hidden'
+  } catch {
+    // Stockage refusé (navigation privée) : le bandeau reste discret.
+    return true
+  }
+}
+
+function subscribeBanner(onChange: () => void) {
+  window.addEventListener(GENERATOR_BANNER_EVENT, onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    window.removeEventListener(GENERATOR_BANNER_EVENT, onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
 
 /**
  * Bandeau « pas de fichier ? » du guide de format, refermable.
  *
- * Il commence caché et n'apparaît qu'après le montage : lire le stockage au
- * premier rendu ferait diverger le HTML du serveur et celui du navigateur.
+ * Le serveur le rend toujours, à sa place : il ne surgit plus après coup en
+ * poussant tout le guide de 160 px vers le bas. Pour qui l'a refermé, le
+ * script `GENERATOR_BANNER_BOOT_SCRIPT` le masque avant la première peinture,
+ * puis l'hydratation le retire. Ouvert dans la fenêtre du guide (rendu côté
+ * navigateur seulement), il lit directement le stockage au premier rendu.
  */
 function GeneratorBanner() {
-  const [visible, setVisible] = useState(false)
+  const hidden = useSyncExternalStore(
+    subscribeBanner,
+    readBannerHidden,
+    () => false,
+  )
 
-  useEffect(() => {
-    try {
-      setVisible(window.localStorage.getItem(GENERATOR_BANNER_KEY) !== 'hidden')
-    } catch {
-      // Stockage refusé (navigation privée) : le bandeau reste discret.
-      setVisible(false)
-    }
-  }, [])
-
-  if (!visible) return null
+  if (hidden) return null
 
   return (
     // Dans l'app, le lien partirait vers le site dans le navigateur : l'app a
     // son propre générateur, accessible depuis l'accueil et le menu.
-    <div className="border-primary/20 bg-primary/5 native:hidden mx-5 mt-4 mb-1 flex shrink-0 items-start gap-3 rounded-xl border p-3">
+    <div
+      data-generator-banner
+      className="border-primary/20 bg-primary/5 native:hidden mx-5 mt-4 mb-1 flex shrink-0 items-start gap-3 rounded-xl border p-3"
+    >
       <span className="bg-primary/10 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
         <Sparkles className="text-primary h-4 w-4" />
       </span>
@@ -102,7 +131,11 @@ function GeneratorBanner() {
           } catch {
             // Sans stockage, le bandeau reviendra à la prochaine ouverture.
           }
-          setVisible(false)
+          document.documentElement.setAttribute(
+            GENERATOR_BANNER_HIDDEN_ATTR,
+            '',
+          )
+          window.dispatchEvent(new Event(GENERATOR_BANNER_EVENT))
         }}
         aria-label="Masquer cette suggestion"
         className="text-muted-foreground hover:text-foreground shrink-0 cursor-pointer transition-colors"

@@ -45,6 +45,18 @@ export function focusActivityOnMap(dayIndex: number, activityId: string) {
   pendingFocus = { dayIndex, activityId }
 }
 
+type Placed = ReturnType<typeof placedActivities>[number]
+
+/** Repère montré d'office : la prochaine étape localisée, sinon la première. */
+function defaultPlaced(
+  day: Parameters<typeof placedActivities>[0],
+  placed: Placed[],
+): Placed | undefined {
+  if (!day) return undefined
+  const next = findNextActivity(day)
+  return placed.find((p) => p.activity.id === next?.activity.id) ?? placed[0]
+}
+
 /** Onglet Carte : la journée ou tout le voyage, en plein écran. */
 export function MapView(_props: {}) {
   const { itinerary } = useTrip()
@@ -88,10 +100,7 @@ export function MapView(_props: {}) {
     lastDay.current = day.id
     const stillPlaced = placed.some((p) => p.activity.id === selectedActivityId)
     if (stillPlaced && !dayChanged) return
-    const next = findNextActivity(day)
-    const preferred =
-      placed.find((p) => p.activity.id === next?.activity.id) ?? placed[0]
-    setSelectedActivityId(preferred?.activity.id ?? null)
+    setSelectedActivityId(defaultPlaced(day, placed)?.activity.id ?? null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day?.id, placed.length])
 
@@ -164,12 +173,24 @@ export function MapView(_props: {}) {
   const previous = itinerary[index - 1]
   const following = itinerary[index + 1]
 
+  // La fiche du repère se dessine dès le premier rendu : attendre l'effet
+  // ci-dessus pour connaître la sélection la faisait surgir une image plus
+  // tard, et le bouton « ma position » sautait de 130 px vers le haut — à
+  // l'ouverture de l'onglet comme à chaque changement de jour.
   const selected =
     scope === 'day'
-      ? placed.find((p) => p.activity.id === selectedActivityId)
+      ? (placed.find((p) => p.activity.id === selectedActivityId) ??
+        defaultPlaced(day, placed))
       : undefined
+  // Même chose pour « Tout le voyage » : sans étape choisie, celle du jour.
+  const effectiveStop =
+    scope === 'trip'
+      ? (selectedStop ?? (currentStop >= 0 ? currentStop : 0))
+      : selectedStop
   const stop =
-    scope === 'trip' && selectedStop !== null ? stops[selectedStop] : undefined
+    scope === 'trip' && effectiveStop !== null
+      ? stops[effectiveStop]
+      : undefined
 
   return (
     <div className="fixed inset-x-0 top-0 bottom-[calc(84px+var(--safe-bottom))] z-0">
@@ -178,8 +199,8 @@ export function MapView(_props: {}) {
         itinerary={itinerary}
         dayIndex={index}
         scope={scope}
-        selectedActivityId={selectedActivityId}
-        selectedStop={selectedStop}
+        selectedActivityId={selected?.activity.id ?? selectedActivityId}
+        selectedStop={effectiveStop}
         onSelectActivity={setSelectedActivityId}
         onSelectStop={(stopIndex) => {
           setSelectedStop(stopIndex)
@@ -313,6 +334,10 @@ export function MapView(_props: {}) {
 
         {scope === 'day' && selected && (
           <section
+            // Une fiche neuve par jour : l'entrée animée (`animate-rise`, en
+            // transform et opacité seulement) rejoue à chaque changement de
+            // jour, sans que la place de la fiche disparaisse entre deux.
+            key={day.id}
             aria-label="Repère sélectionné"
             className="bg-card border-border animate-rise pointer-events-auto rounded-[22px] border p-3.5 shadow-[0_8px_24px_rgb(14_26_58/0.16)]"
           >
@@ -393,7 +418,7 @@ export function MapView(_props: {}) {
           </section>
         )}
 
-        {stop && selectedStop !== null && (
+        {stop && effectiveStop !== null && (
           <section
             aria-label="Étape sélectionnée"
             className="bg-card border-border animate-rise pointer-events-auto rounded-[22px] border p-3.5 shadow-[0_8px_24px_rgb(14_26_58/0.16)]"
@@ -403,7 +428,7 @@ export function MapView(_props: {}) {
                 aria-hidden
                 className="bg-secondary text-secondary-foreground flex size-10 shrink-0 items-center justify-center rounded-full text-[17px] font-black"
               >
-                {selectedStop + 1}
+                {effectiveStop + 1}
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="truncate text-lg leading-6 font-black">
