@@ -334,6 +334,10 @@ export function MapView(_props: {}) {
 
         {scope === 'day' && selected && (
           <section
+            // Une fiche neuve par jour : l'entrée animée (`animate-rise`, en
+            // transform et opacité seulement) rejoue à chaque changement de
+            // jour, sans que la place de la fiche disparaisse entre deux.
+            key={day.id}
             aria-label="Repère sélectionné"
             className="bg-card border-border animate-rise pointer-events-auto rounded-[22px] border p-3.5 shadow-[0_8px_24px_rgb(14_26_58/0.16)]"
           >
