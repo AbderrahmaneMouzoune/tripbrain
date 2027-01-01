@@ -111,6 +111,24 @@ export function parseItineraryJson(text: string): {
   }
 }
 
+/**
+ * Un JSON choisi parmi les programmes « venus d'ailleurs » : au format de
+ * l'app, il se lit tel quel, sans passer par l'IA. Rend `null` pour tout autre
+ * fichier, y compris un JSON d'une autre forme (réponse de ChatGPT, export
+ * d'une autre app), qui reste un programme à recopier.
+ */
+export async function readTripbrainJson(
+  file: File,
+): Promise<ReturnType<typeof parseItineraryJson> | null> {
+  if (extensionOf(file.name) !== 'json') return null
+  const text = await file.text()
+  const parsed: unknown = JSON.parse(text)
+  if (!parsed || typeof parsed !== 'object' || !('itinerary' in parsed)) {
+    return null
+  }
+  return parseItineraryJson(text)
+}
+
 export interface ParsedFiles {
   itinerary: DayItinerary[]
   title?: string

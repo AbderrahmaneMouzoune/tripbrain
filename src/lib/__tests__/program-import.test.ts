@@ -381,6 +381,7 @@ describe('lecture des fichiers', () => {
     expect(programFileKind('programme.docx')).toBe('docx')
     expect(programFileKind('planning.xlsx')).toBe('xlsx')
     expect(programFileKind('notes.txt')).toBe('text')
+    expect(programFileKind('reponse.json')).toBe('text')
     expect(programFileKind('ancien.doc')).toBeNull()
     expect(programFileKind('photo.jpg')).toBeNull()
   })

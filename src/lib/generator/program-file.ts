@@ -16,7 +16,7 @@ import {
 
 /** Extensions proposées par le sélecteur de fichiers. */
 export const PROGRAM_FILE_ACCEPT =
-  '.pdf,.docx,.xlsx,.csv,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain,text/markdown'
+  '.pdf,.docx,.xlsx,.csv,.json,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/json,text/plain,text/markdown'
 
 /** Un fichier refusé, avec le message à montrer tel quel. */
 export class ProgramFileError extends Error {
@@ -34,7 +34,8 @@ export function programFileKind(name: string): ProgramFileKind | null {
   if (extension === 'pdf') return 'pdf'
   if (extension === 'docx') return 'docx'
   if (extension === 'xlsx') return 'xlsx'
-  if (['csv', 'txt', 'md', 'markdown'].includes(extension)) return 'text'
+  if (['csv', 'json', 'txt', 'md', 'markdown'].includes(extension))
+    return 'text'
   return null
 }
 
@@ -168,7 +169,7 @@ export async function readProgramFile(file: File): Promise<ProgramSource> {
     throw new ProgramFileError(
       old
         ? 'Ce format n’est pas lu directement. Enregistrez le document en PDF, ou copiez son texte dans l’onglet « Coller le texte ».'
-        : 'Format non pris en charge. Choisissez un PDF, un Word (.docx), un Excel (.xlsx), un CSV ou un fichier texte.',
+        : 'Format non pris en charge. Choisissez un PDF, un Word (.docx), un Excel (.xlsx), un CSV, un JSON ou un fichier texte.',
     )
   }
   if (file.size > MAX_PROGRAM_FILE_BYTES) {

@@ -1,6 +1,7 @@
 import {
   classifyFiles,
   parseItineraryJson,
+  readTripbrainJson,
 } from '@/components/onboarding/import-files'
 import { buildShowcase } from '@/components/onboarding/showcase'
 import { itinerary as demo } from '@/lib/itinerary-data'
@@ -58,6 +59,36 @@ describe('parseItineraryJson', () => {
       /aucune journée/,
     )
     expect(() => parseItineraryJson('{oups')).toThrow(SyntaxError)
+  })
+})
+
+describe('readTripbrainJson', () => {
+  const file = (name: string, text: string) => new File([text], name)
+
+  it('lit directement un JSON au format de l’app', async () => {
+    const trip = await readTripbrainJson(
+      file(
+        'voyage.JSON',
+        JSON.stringify({ title: 'Japon', itinerary: demo.slice(0, 2) }),
+      ),
+    )
+    expect(trip?.title).toBe('Japon')
+    expect(trip?.itinerary).toHaveLength(2)
+  })
+
+  it('laisse les autres fichiers à la lecture de programme', async () => {
+    expect(await readTripbrainJson(file('a.txt', 'Jour 1'))).toBeNull()
+    expect(await readTripbrainJson(file('a.json', '{"days":[]}'))).toBeNull()
+    expect(await readTripbrainJson(file('a.json', '[1]'))).toBeNull()
+  })
+
+  it('refuse un JSON abîmé ou sans journée', async () => {
+    await expect(readTripbrainJson(file('a.json', '{oups'))).rejects.toThrow(
+      SyntaxError,
+    )
+    await expect(
+      readTripbrainJson(file('a.json', '{"itinerary":[]}')),
+    ).rejects.toThrow(/aucune journée/)
   })
 })
 
