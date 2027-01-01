@@ -6,10 +6,15 @@ import { AlertCircle, Check } from 'lucide-react'
 import { useTrip } from '@/components/app/trip-provider'
 import { useAppNav } from '@/components/app/navigation'
 import { TripPreviewStep } from '@/components/receive/trip-preview-step'
-import type { ReceivedTrip } from '@/components/receive/received-trip'
 import {
-  classifyFiles,
-  readItineraryFiles,
+  receivedFromFile,
+  type ReceivedTrip,
+} from '@/components/receive/received-trip'
+import {
+  csvChecklist,
+  formatOf,
+  recognizeFiles,
+  type CsvParts,
 } from '@/components/onboarding/import-files'
 import { useDocuments } from '@/hooks/use-documents'
 import { trackEvent } from '@/lib/analytics/client'
@@ -26,10 +31,14 @@ interface Notice {
 /** Durée d'affichage d'une pastille : le temps de la lire. */
 const NOTICE_MS = 3200
 
+/** Au-delà, des CSV restés incomplets sont oubliés : c'était un autre voyage. */
+const CSV_PARTS_MS = 10 * 60 * 1000
+
 /**
  * Fichier ouvert « avec TripBrain » depuis une autre app (Mail, Fichiers,
  * AirDrop), remis par le natif :
- * - itinéraire (.json, .xlsx, .csv) : l'aperçu s'ouvre au-dessus de tout,
+ * - itinéraire (.json, .xlsx, ou les trois .csv reçus l'un après l'autre) :
+ *   l'aperçu s'ouvre au-dessus de tout,
  *   avec ou sans voyage, comme un partage reçu par lien ;
  * - archive de documents (.zip) : restaurée dans le voyage consulté ;
  * - PDF ou image : rangé dans les documents du voyage, puis ouvert.
@@ -67,6 +76,15 @@ export function NativeFileImportHost() {
     [],
   )
 
+  // Le natif remet un fichier par événement : les CSV d'un voyage arrivent
+  // l'un après l'autre et s'accumulent ici jusqu'à être complets.
+  const csvParts = useRef<{ parts: CsvParts; at: number }>({
+    parts: {},
+    at: 0,
+  })
+  // Lus dans l'ordre : trois CSV partagés d'un coup ne se croisent pas.
+  const importQueue = useRef<Promise<void>>(Promise.resolve())
+
   const importItinerary = useCallback(
     async (file: File) => {
       const named =
@@ -75,41 +93,45 @@ export function NativeFileImportHost() {
           : new File([file], itineraryFileName(file.name, file.type), {
               type: file.type,
             })
-      const verdict = classifyFiles([named.name])
-      if (!verdict.ok) {
-        // Un CSV seul : il en faut trois, choisis ensemble. Le natif remet un
-        // fichier par événement, l'import groupé passe donc par l'app.
-        notify({
-          tone: 'error',
-          message: named.name.toLowerCase().endsWith('.csv')
-            ? 'Les fichiers CSV s’importent ensemble depuis « Importer un fichier » : ouvrez plutôt le modèle Excel ou JSON.'
-            : verdict.message,
-        })
-        return
-      }
       try {
-        const parsed = await readItineraryFiles([named], verdict.format)
-        setReceived({
-          days: parsed.itinerary,
-          title: parsed.title,
-          source: parsed.source,
-          via: 'file',
-          analytics: { kind: 'file', source: parsed.source },
-          fileName: named.name,
-        })
+        const { parts, at } = csvParts.current
+        const result = await recognizeFiles(
+          [named],
+          Date.now() - at < CSV_PARTS_MS ? parts : {},
+        )
+        if (result.kind === 'trip') {
+          csvParts.current = { parts: {}, at: 0 }
+          setReceived(receivedFromFile(result.trip, result.fileName))
+        } else if (result.kind === 'csv-incomplete') {
+          csvParts.current = { parts: result.parts, at: Date.now() }
+          const missing = csvChecklist(result.parts)
+            .filter((item) => !item.found)
+            .map((item) => item.name)
+          notify({
+            tone: 'success',
+            message: `Fichier reçu. Ouvrez aussi ${missing.join(' et ')}.`,
+          })
+        } else {
+          notify({
+            tone: 'error',
+            message:
+              'Ce fichier n’est pas au format TripBrain. Importez-le depuis « J’ai déjà un programme ailleurs ».',
+          })
+        }
       } catch (error) {
-        trackEvent('trip_import_failed', {
-          source: verdict.format,
-          reason: importFailureReason(error),
-        })
+        const format = formatOf([named])
+        if (format) {
+          trackEvent('trip_import_failed', {
+            source: format,
+            reason: importFailureReason(error),
+          })
+        }
         notify({
           tone: 'error',
           message:
-            error instanceof SyntaxError
-              ? 'Ce fichier JSON est illisible : vérifiez qu’il est complet.'
-              : error instanceof Error
-                ? error.message
-                : 'Ce fichier n’a pas pu être lu.',
+            error instanceof Error
+              ? error.message
+              : 'Ce fichier n’a pas pu être lu.',
         })
       }
     },
@@ -175,7 +197,9 @@ export function NativeFileImportHost() {
       const route = routeNativeImport(file)
       switch (route.kind) {
         case 'itinerary':
-          void importItinerary(file)
+          importQueue.current = importQueue.current.then(() =>
+            importItinerary(file),
+          )
           return
         case 'documents-zip':
         case 'document':

@@ -9,6 +9,7 @@
 import { fetchGroup, type GroupState } from '@/lib/group-sync'
 import type { DayItinerary } from '@/lib/itinerary-data'
 import type { TripSource } from '@/lib/trips'
+import type { ParsedFiles } from '@/components/onboarding/import-files'
 import {
   decompressItinerary,
   fetchShare,
@@ -46,6 +47,21 @@ export interface ReceivedTrip {
   fileName?: string
   /** Invitation à un voyage de groupe : on le rejoint au lieu de l'importer. */
   group?: { id: string; state: GroupState }
+}
+
+/** Un voyage lu dans un fichier, prêt pour l'aperçu. */
+export function receivedFromFile(
+  trip: ParsedFiles,
+  fileName?: string,
+): ReceivedTrip {
+  return {
+    days: trip.itinerary,
+    title: trip.title,
+    source: trip.source,
+    via: 'file',
+    analytics: { kind: 'file', source: trip.source },
+    fileName,
+  }
 }
 
 /** Source de mesure d'un partage, selon qu'il a été saisi ou reçu tout fait. */

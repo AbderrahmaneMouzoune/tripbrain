@@ -55,6 +55,7 @@ import {
   type NotificationPermissionState,
 } from '@/hooks/use-notification-permission'
 import { cn } from '@/lib/utils'
+import { STORE_URLS } from '@/lib/site-links'
 import packageInfo from '../../../package.json'
 import { useStorageEstimate } from './offline-screen'
 
@@ -105,12 +106,6 @@ const NOTIFICATIONS: {
 ]
 
 type PermissionState = NotificationPermissionState
-
-/** Fiches de l'app sur les stores : mise à jour et avis. */
-const STORE_URLS = {
-  ios: 'https://apps.apple.com/app/id6828478079',
-  android: 'https://play.google.com/store/apps/details?id=fr.tripbrain.mobile',
-} as const
 
 function storeUrl(platform: string): string | null {
   return platform === 'ios' || platform === 'android'

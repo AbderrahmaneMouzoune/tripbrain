@@ -1,4 +1,5 @@
 import {
+  getNativeAppShareUrl,
   SHARE_INLINE_LIMIT,
   canShareNatively,
   compressItinerary,
@@ -277,6 +278,36 @@ const SHARE_CONTENT = {
   text: 'Voici mon itinéraire de voyage.',
   url: 'https://app.tripbrain.fr/s/48205137',
 }
+
+describe('getNativeAppShareUrl', () => {
+  it('transporte le même partage, relu à l’identique par l’app', () => {
+    const shares = [
+      { payload: 'eJx-_AZ09' },
+      { payload: 'eJx', origin: 'generator' as const },
+      { code: '48205137' },
+      { group: 'AbCdEfGhIjKlMnOpQrStUv' },
+    ]
+    for (const share of shares) {
+      const url = getNativeAppShareUrl(share)
+      // L'app remplace `tripbrain://` par l'adresse du site.
+      const web = new URL(url.replace('tripbrain://', ''), 'https://x.test')
+      expect(web.pathname).toBe('/')
+      expect(readIncomingShare(web.search, web.hash)).toEqual(share)
+    }
+  })
+})
+
+describe('lien universel iOS', () => {
+  it('couvre toutes les formes de partage', async () => {
+    const { GET } =
+      await import('@/app/.well-known/apple-app-site-association/route')
+    const { applinks } = await GET().json()
+    const queries = applinks.details[0].components.flatMap(
+      (item: { '?'?: Record<string, string> }) => Object.keys(item['?'] ?? {}),
+    )
+    expect(queries).toEqual(['code', 'import', 'groupe'])
+  })
+})
 
 describe('canShareNatively', () => {
   it('refuse quand le navigateur n’expose pas de partage natif', () => {

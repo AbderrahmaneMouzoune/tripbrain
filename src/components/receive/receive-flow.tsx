@@ -16,6 +16,7 @@ import {
 } from '@/lib/native-app'
 import { CodeEntryStep } from '@/components/receive/code-entry-step'
 import { QrScanStep } from '@/components/receive/qr-scan-step'
+import { NativeAppOffer } from '@/components/receive/native-app-offer'
 import { TripPreviewStep } from '@/components/receive/trip-preview-step'
 import {
   resolveIncomingShare,
@@ -55,7 +56,7 @@ type Step =
   | { kind: 'code'; code?: string; error?: ShareErrorDescription | null }
   | { kind: 'scan' }
   | { kind: 'failed'; message: string }
-  | { kind: 'preview'; received: ReceivedTrip }
+  | { kind: 'preview'; received: ReceivedTrip; incoming: IncomingShare }
 
 /**
  * Réception d'un voyage partagé, de la saisie à l'enregistrement : code ou QR
@@ -130,6 +131,7 @@ export function ReceiveFlow({
         const { days, group } = await resolveIncomingShare(incoming)
         push({
           kind: 'preview',
+          incoming,
           received: {
             days,
             ...(group ? { group, title: group.state.title || undefined } : {}),
@@ -357,6 +359,7 @@ export function ReceiveFlow({
           eyebrow={presentation === 'onboarding' ? undefined : 'Partage reçu'}
           progress={onboarding ? { step: 3, total: 4 } : undefined}
           onSaved={onSaved}
+          lead={<NativeAppOffer incoming={top.incoming} />}
         />
       )
   }

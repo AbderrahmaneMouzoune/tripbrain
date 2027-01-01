@@ -109,7 +109,9 @@ chemins :
   hebergement, trajet sans horaire, journee vide), a completer ensuite dans le
   mode edition. Les dates du programme font foi ; s'il n'en a pas, tu donnes
   la date de depart.
-- un **fichier** deja au format TripBrain : JSON, Excel ou trois CSV.
+- un **fichier** deja au format TripBrain : JSON, Excel ou trois CSV, choisis
+  ensemble ou l'un apres l'autre. Il est reconnu sur tous les ecrans d'import,
+  meme renomme, et s'ouvre sans passer par l'IA.
 - un **partage** recu de quelqu'un d'autre : QR code, lien ou code.
 
 Le premier ecran de l'app, celui qu'on voit sans voyage enregistre, mene aux

@@ -5,7 +5,8 @@
  * Servi par une route plutôt que depuis `public/` : un fichier sans extension
  * y partirait en `application/octet-stream`, qu'Apple refuse.
  *
- * Volontairement limité aux liens de partage (`/s/<code>` et `/?code=…`) :
+ * Volontairement limité aux partages (`/s/<code>`, `/?code=…`, le QR code
+ * autonome `/?import=…` et l'invitation de groupe `/?groupe=…`) :
  * un lien vers les pages légales ou le guide reste dans le navigateur.
  */
 
@@ -28,6 +29,16 @@ const association = {
             '/': '/',
             '?': { code: '?*' },
             comment: 'Code de partage passé à l’accueil',
+          },
+          {
+            '/': '/',
+            '?': { import: '?*' },
+            comment: 'QR code qui contient tout le voyage',
+          },
+          {
+            '/': '/',
+            '?': { groupe: '?*' },
+            comment: 'Invitation à un voyage de groupe',
           },
         ],
       },
