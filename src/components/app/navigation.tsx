@@ -208,6 +208,16 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('popstate', onPopState)
   }, [pushNow])
 
+  // Fermer un écran recule dans l'historique : le navigateur n'a pas à replacer
+  // la page à un défilement mémorisé, qui peut dater d'un autre voyage.
+  useEffect(() => {
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    return () => {
+      window.history.scrollRestoration = previous
+    }
+  }, [])
+
   /** Filet de sécurité : si le `popstate` n'arrive jamais, on débloque. */
   const armBackTimeout = () => {
     window.setTimeout(() => {
@@ -256,8 +266,11 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       backPendingRef.current = true
       armBackTimeout()
       window.history.go(-depth)
-      return
     }
+    // La pile se vide tout de suite, sans attendre `popstate` : les onglets
+    // changent souvent dans le même geste (voyage ouvert depuis « Mes
+    // voyages »). Un écran resté ouvert pendant que la page raccourcit dessous
+    // s'affiche coupé dans la WebView d'iOS.
     stackRef.current = []
     setStack([])
   }, [])
