@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { TripProvider, useTrip } from '@/components/app/trip-provider'
 import { NavigationProvider, useAppNav } from '@/components/app/navigation'
@@ -112,6 +112,12 @@ function HomePageContent() {
     positionedRevision.current = tripRevision
     selectDay(getCurrentDayIndex())
   }, [hasData, tripRevision, getCurrentDayIndex, selectDay])
+
+  // Un autre voyage se lit depuis le haut, pas au défilement du précédent.
+  // Avant la peinture, pour ne pas montrer la page sauter.
+  useLayoutEffect(() => {
+    if (tripRevision > 0) window.scrollTo(0, 0)
+  }, [tripRevision])
 
   // Une seule fois par visite, une fois l'état local connu : savoir si l'app est
   // installée et si elle s'ouvre sur un voyage dit à quoi ressemble l'entrée.
