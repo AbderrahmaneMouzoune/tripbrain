@@ -42,6 +42,7 @@ import {
   openDirections,
   useApplePlatform,
 } from '@/components/day/day-ui'
+import { AskAiButton } from '@/components/day/ask-ai'
 import { focusActivityOnMap } from '@/components/map/map-view'
 import { PhoneText } from '@/components/phone-text'
 
@@ -168,6 +169,13 @@ export function ActivityScreen({ screen, onClose }: ScreenProps<'activity'>) {
                 {activity.rating}
               </span>
             )}
+            <AskAiButton
+              activity={activity}
+              city={day.city}
+              surface="activity"
+              onCopy={editor.copyText}
+              className="bg-primary-soft"
+            />
           </div>
 
           {activity.tags && activity.tags.length > 0 && (

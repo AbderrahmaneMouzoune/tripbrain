@@ -456,6 +456,14 @@ export const analyticsEvents = {
       ),
     },
   },
+  ai_question_opened: {
+    description:
+      'Question « C’est quoi ? » ouverte dans un assistant IA : lequel, et depuis quel écran. Jamais l’activité ni la question.',
+    properties: {
+      assistant: choice('chatgpt', 'claude', 'gemini'),
+      surface: choice('day', 'activity'),
+    },
+  },
   contextual_tip_closed: {
     description:
       'Fermeture d’une astuce contextuelle : comprise, ou toutes les astuces passées d’un coup.',
