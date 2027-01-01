@@ -12,6 +12,18 @@ export interface ImportResult {
   itinerary: DayItinerary[]
 }
 
+/** Un classeur sans les feuilles attendues. */
+export class MissingSheetError extends Error {
+  constructor(
+    sheet: string,
+    /** Aucune des trois feuilles : ce n'est pas un classeur TripBrain. */
+    readonly foreign: boolean,
+  ) {
+    super(`Feuille "${sheet}" introuvable dans le fichier Excel.`)
+    this.name = 'MissingSheetError'
+  }
+}
+
 // ── Internal types ────────────────────────────────────────────────────────────
 
 type RawRow = Record<string, unknown>
@@ -237,61 +249,73 @@ function sheetToRows(sheet: Worksheet): RawRow[] {
 
 // ── CSV helpers ───────────────────────────────────────────────────────────────
 
-function parseCsvLine(line: string): string[] {
-  const fields: string[] = []
+/**
+ * Découpe un CSV en lignes de cellules. Un retour à la ligne entre guillemets
+ * reste dans sa cellule : un tableur en écrit dès qu'une note en contient.
+ */
+function parseCsvCells(text: string, delimiter: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = []
   let current = ''
   let inQuotes = false
-
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
-    if (inQuotes) {
-      if (ch === '"') {
-        if (i + 1 < line.length && line[i + 1] === '"') {
-          current += '"'
-          i++ // escaped quote
-        } else {
-          inQuotes = false
-        }
-      } else {
-        current += ch
-      }
-    } else {
-      if (ch === '"') {
-        inQuotes = true
-      } else if (ch === ',') {
-        fields.push(current)
-        current = ''
-      } else {
-        current += ch
-      }
-    }
+  const endRow = () => {
+    row.push(current)
+    rows.push(row)
+    row = []
+    current = ''
   }
-  fields.push(current)
-  return fields
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (inQuotes) {
+      if (ch !== '"') current += ch
+      else if (text[i + 1] === '"') {
+        current += '"'
+        i++ // escaped quote
+      } else inQuotes = false
+    } else if (ch === '"') inQuotes = true
+    else if (ch === delimiter) {
+      row.push(current)
+      current = ''
+    } else if (ch === '\n') endRow()
+    else if (ch !== '\r') current += ch
+  }
+  if (current || row.length > 0) endRow()
+  return rows
+}
+
+/**
+ * Le séparateur, d'après la ligne d'en-têtes : Excel en français enregistre
+ * ses CSV avec des points-virgules. Les en-têtes n'en contiennent jamais.
+ */
+function csvDelimiter(text: string): string {
+  const header = text.split('\n', 1)[0]
+  const count = (delimiter: string) => header.split(delimiter).length
+  return [',', ';', '\t'].reduce((best, candidate) =>
+    count(candidate) > count(best) ? candidate : best,
+  )
 }
 
 function parseCsvText(text: string): RawRow[] {
-  const lines = text.split(/\r?\n/)
-  if (lines.length < 2) return []
+  const clean = text.replace(/^\uFEFF/, '')
+  const [head, ...body] = parseCsvCells(clean, csvDelimiter(clean))
+  if (!head) return []
+  const headers = head.map((h) => h.toLowerCase().trim())
+  return body
+    .filter((values) => values.some((value) => value.trim() !== ''))
+    .map((values) =>
+      Object.fromEntries(headers.map((h, j) => [h, values[j] ?? ''])),
+    )
+}
 
-  const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase().trim())
-  const rows: RawRow[] = []
-
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i]
-    if (!line.trim()) continue
-
-    const values = parseCsvLine(line)
-    const record: RawRow = {}
-    headers.forEach((h, j) => {
-      record[h] = j < values.length ? values[j] : ''
-    })
-    if (Object.values(record).some((v) => v !== '' && v != null)) {
-      rows.push(record)
-    }
-  }
-
-  return rows
+/** Les en-têtes d'un CSV, en minuscules : servent à reconnaître le fichier. */
+export function csvHeaders(text: string): string[] {
+  const clean = text.replace(/^\uFEFF/, '')
+  const [head = []] = parseCsvCells(
+    clean.split('\n', 1)[0],
+    csvDelimiter(clean),
+  )
+  return head.map((h) => h.toLowerCase().trim())
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -316,10 +340,9 @@ export async function importFromXlsx(file: File): Promise<ImportResult> {
   await workbook.xlsx.load(await file.arrayBuffer())
 
   const required = ['Days', 'Activities', 'Transports'] as const
-  for (const name of required) {
-    if (!workbook.getWorksheet(name)) {
-      throw new Error(`Feuille "${name}" introuvable dans le fichier Excel.`)
-    }
+  const missing = required.filter((name) => !workbook.getWorksheet(name))
+  if (missing.length > 0) {
+    throw new MissingSheetError(missing[0], missing.length === required.length)
   }
 
   const dayRows = sheetToRows(workbook.getWorksheet('Days')!).map(rowToDay)

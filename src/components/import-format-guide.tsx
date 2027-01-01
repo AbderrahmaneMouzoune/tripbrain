@@ -1426,30 +1426,16 @@ export function ImportFormatGuideContent() {
               <AlertDescription>
                 <ul className="mt-1 list-disc space-y-1 pl-4">
                   <li>
-                    3 fichiers distincts à sélectionner{' '}
-                    <strong>simultanément</strong> lors de l&apos;import.
+                    3 fichiers distincts, choisis ensemble ou l&apos;un après
+                    l&apos;autre lors de l&apos;import.
                   </li>
                   <li>
-                    Noms obligatoires (sensibles à la casse) :{' '}
-                    <code className="bg-muted rounded px-1 text-[11px]">
-                      days.csv
-                    </code>
-                    ,{' '}
-                    <code className="bg-muted rounded px-1 text-[11px]">
-                      activities.csv
-                    </code>
-                    ,{' '}
-                    <code className="bg-muted rounded px-1 text-[11px]">
-                      transports.csv
-                    </code>
-                    .
+                    Chaque fichier est reconnu à ses colonnes : son nom peut
+                    changer.
                   </li>
                   <li>
-                    Séparateur de colonnes :{' '}
-                    <code className="bg-muted rounded px-1 text-[11px]">
-                      virgule (,)
-                    </code>{' '}
-                    — pas le point-virgule.
+                    Séparateur de colonnes : virgule ou point-virgule (Excel en
+                    français).
                   </li>
                   <li>Encodage UTF-8 recommandé (pour les accents).</li>
                   <li>
@@ -1467,23 +1453,8 @@ export function ImportFormatGuideContent() {
               <AlertDescription>
                 <ul className="mt-1 list-disc space-y-1 pl-4">
                   <li>
-                    Nom de fichier incorrect — ex :{' '}
-                    <code className="bg-destructive/10 rounded px-1 text-[11px]">
-                      day.csv
-                    </code>{' '}
-                    au lieu de{' '}
-                    <code className="bg-destructive/10 rounded px-1 text-[11px]">
-                      days.csv
-                    </code>
-                    .
-                  </li>
-                  <li>Importer un seul fichier au lieu des 3 simultanément.</li>
-                  <li>
-                    Utiliser un point-virgule (
-                    <code className="bg-destructive/10 rounded px-1 text-[11px]">
-                      ;
-                    </code>
-                    ) comme séparateur (souvent le cas avec Excel en français).
+                    Modifier les en-têtes de colonnes : ils servent à
+                    reconnaître le fichier.
                   </li>
                   <li>
                     Valeur{' '}

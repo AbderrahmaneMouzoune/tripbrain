@@ -6,12 +6,10 @@ import {
   AlertCircle,
   ArrowRight,
   Braces,
-  CheckCircle2,
   Download,
   FileSpreadsheet,
   Table,
   Upload,
-  XCircle,
 } from 'lucide-react'
 import { MobileScreen } from '@/components/mobile/mobile-screen'
 import { IconBadge, type BadgeTone } from '@/components/mobile/icon-badge'
@@ -24,12 +22,17 @@ import { trackEvent } from '@/lib/analytics/client'
 import { importFailureReason } from '@/lib/analytics/metrics'
 import { cn } from '@/lib/utils'
 import { TripPreviewStep } from '@/components/receive/trip-preview-step'
-import type { ReceivedTrip } from '@/components/receive/received-trip'
+import {
+  receivedFromFile,
+  type ReceivedTrip,
+} from '@/components/receive/received-trip'
+import { CsvChecklist } from '@/components/onboarding/csv-checklist'
+import { programFileKind } from '@/lib/generator/program-file'
 import {
   ITINERARY_FILE_ACCEPT,
-  classifyFiles,
-  readItineraryFiles,
-  type CsvChecklistItem,
+  formatOf,
+  recognizeFiles,
+  type CsvParts,
   type FileFormat,
 } from '@/components/onboarding/import-files'
 
@@ -63,15 +66,15 @@ const FORMATS: {
     tone: 'accent',
     name: 'CSV',
     extension: '3 × .csv',
-    description:
-      'days.csv, activities.csv et transports.csv, sélectionnés ensemble',
+    description: 'Jours, activités et trajets : ensemble ou l’un après l’autre',
   },
 ]
 
 interface ImportError {
   message: string
-  csvChecklist?: CsvChecklistItem[]
   format?: FileFormat
+  /** Lisible, mais pas au format TripBrain : à faire recopier. */
+  program?: boolean
 }
 
 /**
@@ -88,8 +91,10 @@ export function ImportFilePanel({
   onParsed: (received: ReceivedTrip) => void
 }) {
   const native = useIsNativeApp()
+  const { push } = useAppNav()
   const inputRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<ImportError | null>(null)
+  const [parts, setParts] = useState<CsvParts>({})
   const [reading, setReading] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [templateState, setTemplateState] = useState<
@@ -99,45 +104,43 @@ export function ImportFilePanel({
   const handleFiles = async (files: File[]) => {
     if (files.length === 0) return
     setError(null)
-    const verdict = classifyFiles(files.map((file) => file.name))
-    if (!verdict.ok) {
-      setError({
-        message: verdict.message,
-        csvChecklist: verdict.csvChecklist,
-        format: verdict.csvChecklist ? 'csv' : undefined,
-      })
-      return
-    }
     setReading(true)
     try {
-      const parsed = await readItineraryFiles(files, verdict.format)
-      onParsed({
-        days: parsed.itinerary,
-        title: parsed.title,
-        source: parsed.source,
-        via: 'file',
-        analytics: { kind: 'file', source: parsed.source },
-        fileName: verdict.format === 'csv' ? undefined : files[0].name,
-      })
+      const result = await recognizeFiles(files, parts)
+      if (result.kind === 'csv-incomplete') {
+        setParts(result.parts)
+      } else if (result.kind === 'trip') {
+        setParts({})
+        onParsed(receivedFromFile(result.trip, result.fileName))
+      } else {
+        const program = programFileKind(result.file.name) !== null
+        setError({
+          message: program
+            ? 'Ce fichier n’est pas au format TripBrain, mais on peut recopier son programme pour vous.'
+            : 'Format non pris en charge. Choisissez un fichier JSON, Excel ou CSV.',
+          program,
+        })
+      }
     } catch (err) {
+      const format = formatOf(files)
       // Seule la nature de l'échec est mesurée : ni le fichier, ni son nom.
-      trackEvent('trip_import_failed', {
-        source: verdict.format,
-        reason: importFailureReason(err),
-      })
+      if (format) {
+        trackEvent('trip_import_failed', {
+          source: format,
+          reason: importFailureReason(err),
+        })
+      }
       setError({
         message:
-          err instanceof SyntaxError
-            ? 'Ce fichier JSON est illisible : vérifiez qu’il est complet.'
-            : err instanceof Error
-              ? err.message
-              : 'Erreur lors de l’import.',
-        format: verdict.format,
+          err instanceof Error ? err.message : 'Erreur lors de l’import.',
+        format: format ?? undefined,
       })
     } finally {
       setReading(false)
     }
   }
+
+  const incomplete = Object.keys(parts).length > 0
 
   const handleDrop = (event: DragEvent) => {
     event.preventDefault()
@@ -175,7 +178,11 @@ export function ImportFilePanel({
             }}
           >
             <Upload aria-hidden />
-            {reading ? 'Lecture du fichier…' : 'Choisir un fichier'}
+            {reading
+              ? 'Lecture du fichier…'
+              : incomplete
+                ? 'Choisir la suite'
+                : 'Choisir un fichier'}
           </Button>
           <Button
             variant="outline"
@@ -212,45 +219,21 @@ export function ImportFilePanel({
               {error.message}
             </p>
           </div>
-          {error.csvChecklist && (
-            <ul
-              aria-label="Fichiers reconnus"
-              className="bg-card flex flex-col gap-0.5 rounded-xl px-2.5 py-2"
+          {error.program && (
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => push({ kind: 'import-program' })}
             >
-              {error.csvChecklist.map((item) => (
-                <li key={item.name} className="flex min-h-6 items-center gap-2">
-                  {item.found ? (
-                    <CheckCircle2
-                      className="text-success size-4 shrink-0"
-                      aria-hidden
-                    />
-                  ) : (
-                    <XCircle
-                      className="text-destructive size-4 shrink-0"
-                      aria-hidden
-                    />
-                  )}
-                  <span
-                    className={cn(
-                      'flex-1 font-mono text-[13px] font-medium',
-                      !item.found && 'text-muted-foreground',
-                    )}
-                  >
-                    {item.name}
-                  </span>
-                  {item.found ? (
-                    <span className="text-success text-xs font-extrabold">
-                      Reconnu
-                    </span>
-                  ) : (
-                    <span className="bg-destructive-soft text-destructive rounded-full px-2 py-0.5 text-xs font-extrabold">
-                      Manquant
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
+              Faire recopier mon programme
+            </Button>
           )}
+        </div>
+      )}
+
+      {incomplete && (
+        <div className="mb-3">
+          <CsvChecklist parts={parts} onReset={() => setParts({})} />
         </div>
       )}
 

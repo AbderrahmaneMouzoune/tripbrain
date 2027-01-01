@@ -1,12 +1,13 @@
 /**
  * Reconnaissance et lecture des fichiers d'itinéraire, sans rien enregistrer.
  *
- * L'ancien écran d'accueil importait dès la sélection ; le nouveau parcours
- * montre d'abord un aperçu du voyage. La lecture est donc séparée de
- * l'enregistrement : `readItineraryFiles` rend les journées, l'écran décide
- * ensuite de les ajouter ou non.
+ * Tous les points d'entrée (programme existant, fichier TripBrain, « Ouvrir
+ * avec ») passent par `recognizeFiles` : un même fichier donne le même
+ * résultat quel que soit l'écran où il est choisi. L'écran montre ensuite
+ * l'aperçu et décide d'enregistrer ou non.
  */
 
+import { csvHeaders, MissingSheetError } from '@/lib/importItinerary'
 import type { DayItinerary } from '@/lib/itinerary-data'
 import type { TripSource } from '@/lib/trips'
 
@@ -14,77 +15,54 @@ import type { TripSource } from '@/lib/trips'
 export const ITINERARY_FILE_ACCEPT =
   '.json,.xlsx,.csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv'
 
-/** Les trois fichiers d'un import CSV, sous ces noms exacts (casse ignorée). */
+/** Les trois fichiers d'un voyage en CSV, sous leur nom de référence. */
 export const REQUIRED_CSV_FILES = [
   'days.csv',
   'activities.csv',
   'transports.csv',
 ] as const
 
+export type CsvName = (typeof REQUIRED_CSV_FILES)[number]
+
+/** Les CSV d'un voyage déjà reçus, en attendant les autres. */
+export type CsvParts = Partial<Record<CsvName, File>>
+
 export type FileFormat = 'json' | 'xlsx' | 'csv'
 
 export interface CsvChecklistItem {
-  name: (typeof REQUIRED_CSV_FILES)[number]
+  name: CsvName
   found: boolean
 }
-
-export type FileClassification =
-  | { ok: true; format: FileFormat }
-  | {
-      ok: false
-      message: string
-      /** Pour un import CSV incomplet : ce qui est reconnu, ce qui manque. */
-      csvChecklist?: CsvChecklistItem[]
-    }
 
 const extensionOf = (name: string) =>
   name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? ''
 
+export function csvChecklist(parts: CsvParts): CsvChecklistItem[] {
+  return REQUIRED_CSV_FILES.map((name) => ({
+    name,
+    found: Boolean(parts[name]),
+  }))
+}
+
+/** Format à mesurer quand la lecture de ces fichiers échoue. */
+export function formatOf(files: readonly File[]): FileFormat | null {
+  const extension = extensionOf(files[0]?.name ?? '')
+  return extension === 'json' || extension === 'xlsx' || extension === 'csv'
+    ? extension
+    : null
+}
+
 /**
- * Quel import lancer pour cette sélection — mêmes règles que l'ancien accueil,
- * avec en plus la liste des fichiers CSV reconnus et manquants.
+ * Lequel des trois CSV est-ce ? Les colonnes font foi, pas le nom : un
+ * téléphone renomme volontiers un fichier (« days 2.csv », « days (1).csv »).
  */
-export function classifyFiles(names: readonly string[]): FileClassification {
-  if (names.length === 0) {
-    return { ok: false, message: 'Aucun fichier sélectionné.' }
-  }
-
-  const allCsv = names.every((name) => extensionOf(name) === 'csv')
-  if (allCsv) {
-    const lower = new Set(names.map((name) => name.toLowerCase()))
-    const csvChecklist = REQUIRED_CSV_FILES.map((name) => ({
-      name,
-      found: lower.has(name),
-    }))
-    if (csvChecklist.every((item) => item.found)) {
-      return { ok: true, format: 'csv' }
-    }
-    return {
-      ok: false,
-      message:
-        names.length < REQUIRED_CSV_FILES.length
-          ? 'Pour importer en CSV, sélectionnez les 3 fichiers en même temps'
-          : 'Les fichiers CSV doivent s’appeler days.csv, activities.csv et transports.csv',
-      csvChecklist,
-    }
-  }
-
-  if (names.length > 1) {
-    return {
-      ok: false,
-      message:
-        'En cas de sélection multiple, tous les fichiers doivent être des .csv',
-    }
-  }
-
-  const extension = extensionOf(names[0])
-  if (extension === 'json') return { ok: true, format: 'json' }
-  if (extension === 'xlsx') return { ok: true, format: 'xlsx' }
-  return {
-    ok: false,
-    message:
-      'Format non supporté. Utilisez un fichier .json, .xlsx, ou 3 fichiers .csv',
-  }
+export function identifyCsv(text: string): CsvName | null {
+  const headers = new Set(csvHeaders(text))
+  const has = (...names: string[]) => names.every((name) => headers.has(name))
+  if (has('day_id', 'name')) return 'activities.csv'
+  if (has('day_id', 'type')) return 'transports.csv'
+  if (has('id', 'date', 'city')) return 'days.csv'
+  return null
 }
 
 /** Lit un export JSON : `{ title?, itinerary: [...] }`, comme `exportData` le produit. */
@@ -111,47 +89,118 @@ export function parseItineraryJson(text: string): {
   }
 }
 
-/**
- * Un JSON choisi parmi les programmes « venus d'ailleurs » : au format de
- * l'app, il se lit tel quel, sans passer par l'IA. Rend `null` pour tout autre
- * fichier, y compris un JSON d'une autre forme (réponse de ChatGPT, export
- * d'une autre app), qui reste un programme à recopier.
- */
-export async function readTripbrainJson(
-  file: File,
-): Promise<ReturnType<typeof parseItineraryJson> | null> {
-  if (extensionOf(file.name) !== 'json') return null
-  const text = await file.text()
-  const parsed: unknown = JSON.parse(text)
-  if (!parsed || typeof parsed !== 'object' || !('itinerary' in parsed)) {
-    return null
-  }
-  return parseItineraryJson(text)
-}
-
 export interface ParsedFiles {
   itinerary: DayItinerary[]
   title?: string
   source: Extract<TripSource, FileFormat>
 }
 
-/** Lit les fichiers choisis, sans rien enregistrer. */
-export async function readItineraryFiles(
+export type Recognition =
+  /** Un voyage complet au format TripBrain, prêt pour l'aperçu. */
+  | { kind: 'trip'; trip: ParsedFiles; fileName?: string }
+  /** Une partie des CSV d'un voyage : il en manque. */
+  | { kind: 'csv-incomplete'; parts: CsvParts }
+  /** Un fichier d'une autre forme : un programme à recopier, ou rien. */
+  | { kind: 'other'; file: File }
+
+async function recognizeCsv(
   files: File[],
-  format: FileFormat,
-): Promise<ParsedFiles> {
-  if (format === 'json') {
-    const parsed = parseItineraryJson(await files[0].text())
-    return { ...parsed, source: 'json' }
+  parts: CsvParts,
+): Promise<Recognition> {
+  const picked: CsvParts = {}
+  for (const file of files) {
+    const text = await file.text()
+    const name = identifyCsv(text)
+    if (!name) {
+      if (files.length === 1 && Object.keys(parts).length === 0) {
+        return { kind: 'other', file }
+      }
+      throw new Error(
+        `« ${file.name} » n’est pas reconnu : ses colonnes ne sont pas au format TripBrain.`,
+      )
+    }
+    if (picked[name]) {
+      throw new Error(
+        `Deux des fichiers choisis sont des « ${name} ». Gardez-en un seul.`,
+      )
+    }
+    // Recopié en mémoire : le fichier d'origine peut ne plus être lisible
+    // quand le dernier des trois arrive.
+    picked[name] = new File([text], name, { type: 'text/csv' })
   }
-  const { importFromXlsx, importFromCsv } =
-    await import('@/lib/importItinerary')
-  const result =
-    format === 'xlsx'
-      ? await importFromXlsx(files[0])
-      : await importFromCsv(files)
-  if (result.itinerary.length === 0) {
-    throw new Error('Le fichier ne contient aucune journée.')
+
+  const all: CsvParts = { ...parts, ...picked }
+  if (csvChecklist(all).some((item) => !item.found)) {
+    return { kind: 'csv-incomplete', parts: all }
   }
-  return { itinerary: result.itinerary, source: format }
+  const { importFromCsv } = await import('@/lib/importItinerary')
+  const { itinerary } = await importFromCsv(Object.values(all))
+  if (itinerary.length === 0) {
+    throw new Error('Le fichier days.csv ne contient aucune journée.')
+  }
+  return { kind: 'trip', trip: { itinerary, source: 'csv' } }
+}
+
+/**
+ * Que sont ces fichiers ? `parts` porte les CSV déjà reçus : les trois
+ * s'apportent ensemble ou l'un après l'autre. Lève une erreur au message
+ * affichable quand un fichier TripBrain est abîmé ou vide.
+ */
+export async function recognizeFiles(
+  files: File[],
+  parts: CsvParts = {},
+): Promise<Recognition> {
+  if (files.length === 0) throw new Error('Aucun fichier sélectionné.')
+  if (files.every((file) => extensionOf(file.name) === 'csv')) {
+    return recognizeCsv(files, parts)
+  }
+  if (files.length > 1) {
+    throw new Error(
+      'Choisissez un seul fichier à la fois. Seuls les CSV d’un voyage se choisissent ensemble.',
+    )
+  }
+
+  const [file] = files
+  const extension = extensionOf(file.name)
+  if (extension === 'json') {
+    const text = await file.text()
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      throw new SyntaxError(
+        'Ce fichier JSON est illisible : vérifiez qu’il est complet.',
+      )
+    }
+    if (!parsed || typeof parsed !== 'object' || !('itinerary' in parsed)) {
+      return { kind: 'other', file }
+    }
+    return {
+      kind: 'trip',
+      trip: { ...parseItineraryJson(text), source: 'json' },
+      fileName: file.name,
+    }
+  }
+  if (extension === 'xlsx') {
+    const { importFromXlsx } = await import('@/lib/importItinerary')
+    let itinerary: DayItinerary[]
+    try {
+      itinerary = (await importFromXlsx(file)).itinerary
+    } catch (error) {
+      if (!(error instanceof MissingSheetError)) {
+        throw new Error('Ce fichier Excel est illisible ou abîmé.')
+      }
+      if (error.foreign) return { kind: 'other', file }
+      throw error
+    }
+    if (itinerary.length === 0) {
+      throw new Error('Le fichier ne contient aucune journée.')
+    }
+    return {
+      kind: 'trip',
+      trip: { itinerary, source: 'xlsx' },
+      fileName: file.name,
+    }
+  }
+  return { kind: 'other', file }
 }

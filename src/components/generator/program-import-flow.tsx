@@ -16,8 +16,16 @@ import { LiveGeneration } from '@/components/generator/live-generation'
 import { useGeneration } from '@/components/generator/use-generator-store'
 import { MobileScreen } from '@/components/mobile/mobile-screen'
 import { SegmentedControl } from '@/components/mobile/segmented-control'
-import { readTripbrainJson } from '@/components/onboarding/import-files'
-import type { ReceivedTrip } from '@/components/receive/received-trip'
+import { CsvChecklist } from '@/components/onboarding/csv-checklist'
+import {
+  formatOf,
+  recognizeFiles,
+  type CsvParts,
+} from '@/components/onboarding/import-files'
+import {
+  receivedFromFile,
+  type ReceivedTrip,
+} from '@/components/receive/received-trip'
 import { TripPreviewStep } from '@/components/receive/trip-preview-step'
 import { Button } from '@/components/ui/button'
 import { trackEvent } from '@/lib/analytics/client'
@@ -198,7 +206,7 @@ function ProgramImportForm({
   initial: ImportRequest | null
   onBack: () => void
   onSubmit: (request: ImportRequest) => void
-  /** Un JSON au format de l'app a été choisi : son aperçu, sans IA. */
+  /** Un fichier au format de l'app a été choisi : son aperçu, sans IA. */
   onTripbrainTrip: (received: ReceivedTrip) => void
   /** Vers l'import d'un fichier déjà au format de l'app (JSON, Excel, CSV). */
   onTripbrainFile: () => void
@@ -218,6 +226,8 @@ function ProgramImportForm({
       : null,
   )
   const [startDate, setStartDate] = useState(initial?.startDate ?? '')
+  // CSV d'un voyage TripBrain apportés un par un : ceux déjà reçus.
+  const [parts, setParts] = useState<CsvParts>({})
   const [reading, setReading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -226,45 +236,46 @@ function ProgramImportForm({
   const ready =
     tab === 'text' ? trimmed.length >= MIN_PROGRAM_TEXT_LENGTH : Boolean(file)
 
-  const pickFile = async (picked: File | undefined) => {
-    if (!picked) return
+  const pickFiles = async (picked: File[]) => {
+    if (picked.length === 0) return
     setError(null)
     setReading(true)
+    let program: File
     try {
-      const trip = await readTripbrainJson(picked)
-      if (trip) {
+      const result = await recognizeFiles(picked, parts)
+      if (result.kind !== 'other') {
         triggerHaptic('selection')
-        onTripbrainTrip({
-          days: trip.itinerary,
-          title: trip.title,
-          source: 'json',
-          via: 'file',
-          analytics: { kind: 'file', source: 'json' },
-          fileName: picked.name,
-        })
+        setReading(false)
+        if (result.kind === 'trip') {
+          onTripbrainTrip(receivedFromFile(result.trip, result.fileName))
+        } else {
+          setParts(result.parts)
+        }
         return
       }
+      program = result.file
     } catch (caught) {
+      const format = formatOf(picked)
       // Seule la nature de l'échec est mesurée : ni le fichier, ni son nom.
-      trackEvent('trip_import_failed', {
-        source: 'json',
-        reason: importFailureReason(caught),
-      })
-      setFile(null)
+      if (format) {
+        trackEvent('trip_import_failed', {
+          source: format,
+          reason: importFailureReason(caught),
+        })
+      }
       setError(
-        caught instanceof SyntaxError
-          ? 'Ce fichier JSON est illisible : vérifiez qu’il est complet.'
-          : caught instanceof Error
-            ? caught.message
-            : 'Ce fichier n’a pas pu être lu.',
+        caught instanceof Error
+          ? caught.message
+          : 'Ce fichier n’a pas pu être lu.',
       )
       triggerHaptic('error')
       setReading(false)
       return
     }
+    setParts({})
     try {
-      const source = await readProgramFile(picked)
-      setFile({ name: picked.name, source })
+      const source = await readProgramFile(program)
+      setFile({ name: program.name, source })
       triggerHaptic('selection')
     } catch (caught) {
       setFile(null)
@@ -278,6 +289,8 @@ function ProgramImportForm({
       setReading(false)
     }
   }
+
+  const incomplete = Object.keys(parts).length > 0
 
   const submit = () => {
     if (!ready) return
@@ -361,6 +374,9 @@ function ProgramImportForm({
         </div>
       ) : (
         <div className="mt-3.5 flex flex-col gap-2">
+          {incomplete && (
+            <CsvChecklist parts={parts} onReset={() => setParts({})} />
+          )}
           {file ? (
             <div className="bg-card border-primary flex items-center gap-3 rounded-2xl border-2 p-3.5">
               <span className="bg-primary-soft text-primary-strong flex size-11 shrink-0 items-center justify-center rounded-[14px]">
@@ -400,7 +416,11 @@ function ProgramImportForm({
             >
               <IconUpload className="size-7" aria-hidden />
               <span className="text-base font-extrabold">
-                {reading ? 'Lecture du fichier…' : 'Choisir un fichier'}
+                {reading
+                  ? 'Lecture du fichier…'
+                  : incomplete
+                    ? 'Choisir la suite'
+                    : 'Choisir un fichier'}
               </span>
               <span className="text-muted-foreground text-[13px] font-bold">
                 PDF, Word, Excel, CSV, JSON ou texte · 3 Mo max
@@ -411,11 +431,12 @@ function ProgramImportForm({
             ref={inputRef}
             type="file"
             accept={PROGRAM_FILE_ACCEPT}
+            multiple
             className="sr-only"
             tabIndex={-1}
             aria-hidden
             onChange={(event) => {
-              void pickFile(event.target.files?.[0])
+              void pickFiles(Array.from(event.target.files ?? []))
               // Le même fichier reste sélectionnable après une erreur.
               event.target.value = ''
             }}
