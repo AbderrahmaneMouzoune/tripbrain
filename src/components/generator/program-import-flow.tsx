@@ -16,8 +16,12 @@ import { LiveGeneration } from '@/components/generator/live-generation'
 import { useGeneration } from '@/components/generator/use-generator-store'
 import { MobileScreen } from '@/components/mobile/mobile-screen'
 import { SegmentedControl } from '@/components/mobile/segmented-control'
+import { readTripbrainJson } from '@/components/onboarding/import-files'
+import type { ReceivedTrip } from '@/components/receive/received-trip'
+import { TripPreviewStep } from '@/components/receive/trip-preview-step'
 import { Button } from '@/components/ui/button'
 import { trackEvent } from '@/lib/analytics/client'
+import { importFailureReason } from '@/lib/analytics/metrics'
 import {
   getGenerationState,
   resetGeneration,
@@ -81,6 +85,8 @@ export function ProgramImportScreen({
     currentImport() ? 'run' : 'form',
   )
   const [showPartial, setShowPartial] = useState(false)
+  // Un fichier déjà au format TripBrain : rien à recopier, l'aperçu suffit.
+  const [received, setReceived] = useState<ReceivedTrip | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
@@ -126,6 +132,16 @@ export function ProgramImportScreen({
     }
   }
 
+  if (received) {
+    return (
+      <TripPreviewStep
+        received={received}
+        onBack={() => setReceived(null)}
+        onSaved={() => replace({ kind: 'trip-ready' })}
+      />
+    )
+  }
+
   if (view === 'run' && request && state.status !== 'idle') {
     const showResult =
       state.itinerary &&
@@ -164,6 +180,7 @@ export function ProgramImportScreen({
       initial={request}
       onBack={onClose}
       onSubmit={launch}
+      onTripbrainTrip={setReceived}
       onTripbrainFile={() => replace({ kind: 'import-file' })}
     />
   )
@@ -174,12 +191,15 @@ function ProgramImportForm({
   initial,
   onBack,
   onSubmit,
+  onTripbrainTrip,
   onTripbrainFile,
 }: {
   /** L'import précédent, quand on revient le reprendre. */
   initial: ImportRequest | null
   onBack: () => void
   onSubmit: (request: ImportRequest) => void
+  /** Un JSON au format de l'app a été choisi : son aperçu, sans IA. */
+  onTripbrainTrip: (received: ReceivedTrip) => void
   /** Vers l'import d'un fichier déjà au format de l'app (JSON, Excel, CSV). */
   onTripbrainFile: () => void
 }) {
@@ -210,6 +230,38 @@ function ProgramImportForm({
     if (!picked) return
     setError(null)
     setReading(true)
+    try {
+      const trip = await readTripbrainJson(picked)
+      if (trip) {
+        triggerHaptic('selection')
+        onTripbrainTrip({
+          days: trip.itinerary,
+          title: trip.title,
+          source: 'json',
+          via: 'file',
+          analytics: { kind: 'file', source: 'json' },
+          fileName: picked.name,
+        })
+        return
+      }
+    } catch (caught) {
+      // Seule la nature de l'échec est mesurée : ni le fichier, ni son nom.
+      trackEvent('trip_import_failed', {
+        source: 'json',
+        reason: importFailureReason(caught),
+      })
+      setFile(null)
+      setError(
+        caught instanceof SyntaxError
+          ? 'Ce fichier JSON est illisible : vérifiez qu’il est complet.'
+          : caught instanceof Error
+            ? caught.message
+            : 'Ce fichier n’a pas pu être lu.',
+      )
+      triggerHaptic('error')
+      setReading(false)
+      return
+    }
     try {
       const source = await readProgramFile(picked)
       setFile({ name: picked.name, source })
@@ -351,7 +403,7 @@ function ProgramImportForm({
                 {reading ? 'Lecture du fichier…' : 'Choisir un fichier'}
               </span>
               <span className="text-muted-foreground text-[13px] font-bold">
-                PDF, Word, Excel, CSV ou texte · 3 Mo max
+                PDF, Word, Excel, CSV, JSON ou texte · 3 Mo max
               </span>
             </button>
           )}

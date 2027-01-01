@@ -103,7 +103,7 @@ chemins :
   appareil, un code a huit chiffres fait le meme trajet.
 - un **programme que tu as deja ailleurs** : le PDF de l'agence, une reponse
   de ChatGPT, des notes, un Word ou un tableur. Tu colles le texte ou tu
-  choisis le fichier (PDF, Word, Excel, CSV, texte, 3 Mo max), et l'app le
+  choisis le fichier (PDF, Word, Excel, CSV, JSON, texte, 3 Mo max), et l'app le
   recopie jour par jour sans rien inventer. Avant d'enregistrer, elle montre
   ce qui a ete repris et ce qui manquait dans ton document (nuit sans
   hebergement, trajet sans horaire, journee vide), a completer ensuite dans le
