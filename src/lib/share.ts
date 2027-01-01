@@ -12,7 +12,11 @@
 
 import { encode, decode } from '@msgpack/msgpack'
 import { deflateSync, inflateSync } from 'fflate'
-import { isGroupId as readGroupId, readGroupInvite } from '@/lib/group-sync'
+import {
+  GROUP_INVITE_PARAM,
+  isGroupId as readGroupId,
+  readGroupInvite,
+} from '@/lib/group-sync'
 import { isNativeApp, shareLinkNatively } from '@/lib/native-app'
 import type { DayItinerary } from '@/lib/itinerary-data'
 
@@ -122,6 +126,20 @@ export function getInlineQrUrl(compressed: string): string {
  */
 export function getShareCodeUrl(code: string): string {
   return `${getOrigin()}/s/${encodeURIComponent(code)}`
+}
+
+/**
+ * Le même partage, adressé à l'app installée (`tripbrain://`). Un lien
+ * universel touché depuis la page elle-même resterait dans Safari : seul le
+ * schéma de l'app la fait s'ouvrir.
+ */
+export function getNativeAppShareUrl(incoming: IncomingShare): string {
+  const params = new URLSearchParams()
+  if (incoming.payload) params.set('import', incoming.payload)
+  else if (incoming.code) params.set('code', incoming.code)
+  else if (incoming.group) params.set(GROUP_INVITE_PARAM, incoming.group)
+  if (incoming.origin) params.set('from', incoming.origin)
+  return `tripbrain:///?${params}`
 }
 
 /** Découpe le code en groupes de quatre — plus facile à lire et à dicter. */

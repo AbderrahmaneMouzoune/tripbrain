@@ -13,6 +13,12 @@ import { encodeSitePrefill } from '@/lib/generator/site-prefill'
 /** Site vitrine — l'app, elle, vit sur `app.tripbrain.fr` (voir `site-url.ts`). */
 export const MARKETING_SITE_URL = 'https://tripbrain.fr'
 
+/** Fiches de l'app sur les stores : téléchargement, mise à jour et avis. */
+export const STORE_URLS = {
+  ios: 'https://apps.apple.com/app/id6828478079',
+  android: 'https://play.google.com/store/apps/details?id=fr.tripbrain.mobile',
+} as const
+
 /** Générateur d'itinéraire : le formulaire, le prompt, puis le retour ici. */
 const GENERATOR_PATH = '/generateur-itineraire'
 

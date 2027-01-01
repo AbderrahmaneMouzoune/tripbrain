@@ -422,6 +422,11 @@ export const analyticsEvents = {
     description: "Installation de l'application sur l'appareil.",
     properties: {},
   },
+  native_app_link_opened: {
+    description:
+      'Depuis un partage reçu dans le navigateur : ouverture de la fiche App Store, ou du voyage dans l’application installée.',
+    properties: { target: choice('store', 'app') },
+  },
   legal_page_viewed: {
     description: "Consultation d'une page légale.",
     properties: {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { AlertCircle, Check, Download, Info } from 'lucide-react'
 import { MobileScreen } from '@/components/mobile/mobile-screen'
 import { Button } from '@/components/ui/button'
@@ -122,6 +122,7 @@ export function TripPreviewStep({
   backIcon = 'back',
   progress,
   eyebrow,
+  lead,
 }: {
   received: ReceivedTrip
   onBack: () => void
@@ -132,6 +133,8 @@ export function TripPreviewStep({
   backIcon?: 'back' | 'close'
   progress?: { step: number; total: number }
   eyebrow?: string
+  /** Affiché avant le voyage : la proposition d'ouvrir l'app. */
+  lead?: ReactNode
 }) {
   const { trips, activeTrip, addTrip, importSharedItinerary, joinGroupTrip } =
     useTrip()
@@ -293,6 +296,7 @@ export function TripPreviewStep({
         </>
       }
     >
+      {lead}
       <section
         aria-label="Voyage reçu"
         className="bg-card border-border overflow-hidden rounded-[22px] border"
