@@ -51,6 +51,38 @@ const PLACE_WORDS = {
   car: 'l’arrivée',
 } as const
 
+/**
+ * Lieu de départ ou d'arrivée. Les deux colonnes se partagent la largeur à
+ * parts égales et un nom long passe à la ligne : il ne déborde jamais sur
+ * l'autre lieu.
+ */
+function BoardingPlace({
+  place,
+  className,
+}: {
+  place: ReturnType<typeof splitPlace>
+  className?: string
+}) {
+  return (
+    <div className={cn('min-w-0 flex-1 basis-0', className)}>
+      {place.code ? (
+        <>
+          <p className="font-display text-[42px] leading-[44px]">
+            {place.code}
+          </p>
+          <p className="line-clamp-2 text-[13px] leading-[17px] font-bold wrap-break-word opacity-75">
+            {place.name}
+          </p>
+        </>
+      ) : (
+        <p className="font-display line-clamp-4 text-xl leading-6 wrap-break-word max-[359px]:text-base max-[359px]:leading-5">
+          {place.name || '—'}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /** Billet du jour, façon carte d'embarquement. */
 export function TransportScreen({ screen, onClose }: ScreenProps<'transport'>) {
   const { activeTrip } = useTrip()
@@ -163,27 +195,16 @@ export function TransportScreen({ screen, onClose }: ScreenProps<'transport'>) {
                 </span>
               )}
             </div>
-            <div className="mt-3.5 flex items-end gap-2.5">
-              <div className="flex min-w-0 flex-col">
-                <span
-                  className={cn(
-                    'font-display truncate',
-                    from.code
-                      ? 'text-[42px] leading-[44px]'
-                      : 'text-2xl leading-8',
-                  )}
-                >
-                  {from.code ?? (from.name || '—')}
-                </span>
-                {from.code && (
-                  <span className="truncate text-[13px] font-bold opacity-75">
-                    {from.name}
-                  </span>
+            <div className="mt-3.5 flex items-start gap-2.5">
+              <BoardingPlace place={from} />
+              <div
+                className={cn(
+                  'flex w-12 shrink-0 flex-col items-center gap-1',
+                  (from.code || to.code) && 'pt-1',
                 )}
-              </div>
-              <div className="flex min-w-12 flex-1 flex-col items-center gap-1 pb-6">
+              >
                 {transport.duration && (
-                  <span className="text-xs font-extrabold opacity-75">
+                  <span className="text-xs font-extrabold whitespace-nowrap opacity-75">
                     {formatDuration(transport.duration)}
                   </span>
                 )}
@@ -193,23 +214,7 @@ export function TransportScreen({ screen, onClose }: ScreenProps<'transport'>) {
                   <span className="border-ink-foreground/40 h-0 flex-1 border-t-2 border-dashed" />
                 </span>
               </div>
-              <div className="flex min-w-0 flex-col items-end text-right">
-                <span
-                  className={cn(
-                    'font-display truncate',
-                    to.code
-                      ? 'text-[42px] leading-[44px]'
-                      : 'text-2xl leading-8',
-                  )}
-                >
-                  {to.code ?? (to.name || '—')}
-                </span>
-                {to.code && (
-                  <span className="truncate text-[13px] font-bold opacity-75">
-                    {to.name}
-                  </span>
-                )}
-              </div>
+              <BoardingPlace place={to} className="text-right" />
             </div>
             {(transport.departureTime || transport.arrivalTime) && (
               <div className="mt-2.5 flex items-baseline justify-between">
