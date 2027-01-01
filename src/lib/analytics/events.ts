@@ -482,9 +482,10 @@ export const analyticsEvents = {
   },
   location_requested: {
     description:
-      'Demande de la position sur la carte, et sa réponse. La position elle-même ne quitte jamais l’appareil.',
+      'Demande de la position depuis la carte ou une fiche d’activité, et sa réponse. La position elle-même ne quitte jamais l’appareil.',
     properties: {
       outcome: choice('granted', 'denied', 'unavailable'),
+      surface: choice('map', 'activity'),
     },
   },
 } as const satisfies EventCatalog
