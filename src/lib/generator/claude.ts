@@ -15,6 +15,7 @@
 
 import Anthropic from '@anthropic-ai/sdk'
 import type {
+  BetaContentBlockParam,
   BetaMessage,
   BetaMessageStreamParams,
   BetaRawMessageStreamEvent,
@@ -117,10 +118,40 @@ export interface CompletionEnd {
  * voyage lui-même : ni description, ni brief, ni réponse.
  */
 export interface CompletionContext {
-  route: 'generate' | 'refine' | 'import'
+  route: 'generate' | 'refine' | 'import' | 'photo'
   mode?: 'express' | 'brief' | 'text' | 'pdf'
   /** Nombre de journées demandées, quand il est connu. */
   days?: number
+}
+
+/** Le message : les pièces jointes d'abord, la consigne ensuite. */
+function buildContent(
+  prompt: GeneratorPrompt,
+): string | BetaContentBlockParam[] {
+  const attachments: BetaContentBlockParam[] = []
+  if (prompt.document) {
+    attachments.push({
+      type: 'document',
+      source: {
+        type: 'base64',
+        media_type: prompt.document.mediaType,
+        data: prompt.document.data,
+      },
+    })
+  }
+  for (const image of prompt.images ?? []) {
+    attachments.push({
+      type: 'image',
+      source: {
+        type: 'base64',
+        media_type: image.mediaType,
+        data: image.data,
+      },
+    })
+  }
+  return attachments.length > 0
+    ? [...attachments, { type: 'text', text: prompt.user }]
+    : prompt.user
 }
 
 function buildParams(prompt: GeneratorPrompt): BetaMessageStreamParams {
@@ -133,19 +164,7 @@ function buildParams(prompt: GeneratorPrompt): BetaMessageStreamParams {
     messages: [
       {
         role: 'user',
-        content: prompt.document
-          ? [
-              {
-                type: 'document',
-                source: {
-                  type: 'base64',
-                  media_type: prompt.document.mediaType,
-                  data: prompt.document.data,
-                },
-              },
-              { type: 'text', text: prompt.user },
-            ]
-          : prompt.user,
+        content: buildContent(prompt),
       },
     ],
   }

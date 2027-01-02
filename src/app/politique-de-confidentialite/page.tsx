@@ -45,9 +45,10 @@ export default function PrivacyPolicyPage() {
       <LegalSection title="En deux lignes">
         <p>
           Ton itinéraire, tes documents et tes photos ne quittent jamais ton
-          appareil, sauf si tu demandes toi-même un partage. La mesure
-          d’audience est anonyme, hébergée dans l’Union européenne, limitée aux
-          parcours dans l’interface, et ne démarre qu’avec ton accord.
+          appareil, sauf si tu demandes toi-même un partage ou une lecture par
+          l’IA. La mesure d’audience est anonyme, hébergée dans l’Union
+          européenne, limitée aux parcours dans l’interface, et ne démarre
+          qu’avec ton accord.
         </p>
       </LegalSection>
 
@@ -128,7 +129,7 @@ export default function PrivacyPolicyPage() {
             {
               term: 'Appareil photo',
               description:
-                'Lire le QR code d’un voyage partagé. L’image n’est ni enregistrée ni envoyée.',
+                'Lire le QR code d’un voyage partagé : l’image n’est ni enregistrée ni envoyée. Photographier un billet, pour le joindre ou pour le faire lire par l’IA si tu le demandes.',
             },
             {
               term: 'Position',
@@ -138,7 +139,7 @@ export default function PrivacyPolicyPage() {
             {
               term: 'Photos et fichiers',
               description:
-                'Joindre un billet ou une réservation que tu choisis. Le fichier reste sur l’appareil.',
+                'Joindre un billet ou une réservation que tu choisis : le fichier reste sur l’appareil. Avec « Ajouter depuis une photo », la photo choisie est envoyée pour être lue (voir « Ce qui est lu par une IA »).',
             },
             {
               term: 'Calendrier',
@@ -220,6 +221,44 @@ export default function PrivacyPolicyPage() {
               term: 'Qui peut le lire',
               description:
                 'Toute personne qui a le lien d’invitation peut lire et modifier le voyage. Ne l’envoie qu’à tes compagnons de voyage.',
+            },
+            {
+              term: 'Base légale',
+              description:
+                'L’exécution d’une action que tu as demandée (art. 6.1.b du RGPD).',
+            },
+          ]}
+        />
+      </LegalSection>
+
+      <LegalSection id="lecture-ia" title="Ce qui est lu par une IA">
+        <p>
+          Créer un voyage, importer un programme existant et « Ajouter depuis
+          une photo » s’appuient sur Claude, un modèle d’IA de la société
+          Anthropic. Rien ne lui est envoyé tant que tu n’utilises pas une de
+          ces fonctions.
+        </p>
+        <LegalDefinitionList
+          items={[
+            {
+              term: 'Ce qui est envoyé',
+              description:
+                'Ce que tu confies à la fonction, et rien d’autre : la description du voyage à créer ou à modifier, le programme à importer, ou les photos choisies. Une photo part réduite et sans ses métadonnées (lieu et date de prise de vue), accompagnée des dates de début et de fin du voyage.',
+            },
+            {
+              term: 'Ce que TripBrain garde',
+              description:
+                'Rien : la demande traverse notre serveur, qui n’enregistre ni les photos, ni les textes, ni la réponse. Le résultat est écrit sur ton appareil.',
+            },
+            {
+              term: 'Destinataire',
+              description:
+                'Anthropic, société établie aux États-Unis : les données sont donc transférées hors de l’Union européenne et traitées selon ses conditions.',
+            },
+            {
+              term: 'À éviter',
+              description:
+                'Une capture de réservation peut montrer ton nom ou un numéro de dossier. N’envoie pas de passeport, de carte bancaire ni de document médical.',
             },
             {
               term: 'Base légale',

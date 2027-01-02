@@ -57,6 +57,8 @@ export type AppScreen =
   | { kind: 'import-file' }
   /** « J'ai déjà un programme » : texte collé ou fichier, recopié par l'IA. */
   | { kind: 'import-program' }
+  /** Lire une photo (réservation, billet, affiche) et ajouter ce qu'elle montre. */
+  | { kind: 'add-from-photo'; dayIndex?: number }
   | { kind: 'document'; documentId: string }
   /** `preset` : ce qu'on ajoute est déjà connu (depuis un trajet, une suggestion). */
   | { kind: 'add-document'; dayIndex?: number; preset?: 'ticket' | 'hotel' }

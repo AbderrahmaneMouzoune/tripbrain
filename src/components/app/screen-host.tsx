@@ -44,6 +44,7 @@ import { CalendarSheet } from '@/components/share/calendar-sheet'
 import { ResetSheet } from '@/components/trip-menu/reset-sheet'
 import { DocumentScreen } from '@/components/documents/document-screen'
 import { AddDocumentSheet } from '@/components/documents/add-document-sheet'
+import { AddFromPhotoSheet } from '@/components/photo/add-from-photo-sheet'
 import { SettingsScreen } from '@/components/settings/settings-screen'
 import { OfflineScreen } from '@/components/settings/offline-screen'
 
@@ -155,6 +156,11 @@ const REGISTRY: { [K in AppScreenKind]: Entry<K> } = {
     component: AddDocumentSheet,
     presentation: 'sheet',
     label: 'Ajouter un document',
+  },
+  'add-from-photo': {
+    component: AddFromPhotoSheet,
+    presentation: 'sheet',
+    label: 'Ajouter depuis une photo',
   },
 }
 

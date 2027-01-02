@@ -318,6 +318,37 @@ export const analyticsEvents = {
       'Décision sur un affinage proposé par le générateur : appliqué ou annulé, et combien de changements il comptait.',
     properties: { applied: flag(), changes_count: count() },
   },
+  photo_read: {
+    description:
+      "Lecture de photos par l'IA pour compléter un voyage : combien de photos, combien d'éléments trouvés (jamais leur contenu).",
+    properties: { photos_count: count(), items_count: count() },
+  },
+  photo_read_failed: {
+    description:
+      "Échec d'une lecture de photos, avec sa cause (jamais la photo).",
+    properties: {
+      reason: choice(
+        'not_configured',
+        'rate_limited',
+        'overloaded',
+        'refused',
+        'invalid_json',
+        'not_a_program',
+        'invalid_request',
+        'network',
+        'unknown',
+      ),
+    },
+  },
+  photo_items_added: {
+    description:
+      'Éléments lus sur des photos puis ajoutés au voyage, comptés par nature.',
+    properties: {
+      accommodations_count: count(),
+      transports_count: count(),
+      activities_count: count(),
+    },
+  },
   calendar_exported: {
     description: 'Export du voyage ou d’une journée vers un calendrier.',
     properties: { scope: choice('trip', 'day') },

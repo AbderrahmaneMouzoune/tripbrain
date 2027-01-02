@@ -117,6 +117,12 @@ chemins :
 Le premier ecran de l'app, celui qu'on voit sans voyage enregistre, mene aux
 quatre. C'est aussi la que se trouve la demo.
 
+### Ajouter depuis une photo
+
+Depuis le programme, ou en modifiant une journee, tu choisis une capture de reservation, un billet ou une affiche.
+L'IA lit la photo et propose le logement, le trajet ou l'activite, range au bon jour.
+Tu verifies, tu corriges si besoin, puis tu ajoutes. Rien n'entre dans le voyage sans ta validation.
+
 ### Itineraire jour par jour
 
 Tu vois ton voyage decoupe par journees, avec pour chaque jour :

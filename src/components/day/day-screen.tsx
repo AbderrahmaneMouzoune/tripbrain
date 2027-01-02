@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowLeftRight,
+  Camera,
   Check,
   MoreHorizontal,
   Pencil,
@@ -240,6 +241,14 @@ export function DayScreen({ screen, onClose }: ScreenProps<'day'>) {
                 Échanger avec un autre jour
               </Button>
             )}
+            <Button
+              variant="outline"
+              onClick={() => push({ kind: 'add-from-photo', dayIndex: index })}
+              className="h-11 rounded-xl text-[15px] font-extrabold"
+            >
+              <Camera />
+              Ajouter depuis une photo
+            </Button>
           </section>
           <SwapDaySheet
             open={swapOpen}

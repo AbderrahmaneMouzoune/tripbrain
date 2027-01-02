@@ -13,6 +13,11 @@ import {
   type GeneratedItinerary,
 } from '@/lib/generator/itinerary-schema'
 import type { ImportRequest } from '@/lib/generator/program-import'
+import {
+  parseFindings,
+  type PhotoFinding,
+  type PhotoRequest,
+} from '@/lib/generator/photo-import'
 import type { GenerateRequest, RefineRequest } from '@/lib/generator/requests'
 import { STREAM_ERROR_MARKER } from '@/lib/generator/stream-parser'
 
@@ -155,4 +160,35 @@ export async function requestRefinement(
   )
   if (!parsed.success) throw new GeneratorRequestError('invalid_json')
   return parsed.data
+}
+
+/** Fait lire des photos ; rend ce qu'il y a à ajouter au voyage, validé. */
+export async function requestPhotoReading(
+  body: PhotoRequest,
+  signal?: AbortSignal,
+): Promise<PhotoFinding[]> {
+  let response: Response
+  try {
+    response = await fetch('/api/generate/photo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw new GeneratorRequestError('network')
+  }
+  if (!response.ok) throw await toRequestError(response)
+
+  let payload: unknown
+  try {
+    payload = await response.json()
+  } catch (error) {
+    if (isAbortError(error)) throw error
+    throw new GeneratorRequestError('invalid_json')
+  }
+  const findings = parseFindings(payload)
+  if (!findings) throw new GeneratorRequestError('invalid_json')
+  return findings
 }

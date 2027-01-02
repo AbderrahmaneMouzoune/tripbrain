@@ -31,6 +31,8 @@ export interface GeneratorPrompt {
    * Le modèle le lit tel quel, texte et mise en page.
    */
   document?: { mediaType: 'application/pdf'; data: string }
+  /** Photos jointes au message, en base64 : réservation, billet, affiche. */
+  images?: { mediaType: 'image/jpeg'; data: string }[]
 }
 
 /**
