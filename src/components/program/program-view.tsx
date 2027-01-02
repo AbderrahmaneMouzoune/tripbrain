@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Pencil } from 'lucide-react'
+import { Camera, Check, Pencil } from 'lucide-react'
 import { currentDayIndex, tripStatus } from '@/lib/trips'
 import { cn } from '@/lib/utils'
 import { useTrip } from '@/components/app/trip-provider'
@@ -94,6 +94,17 @@ export function ProgramView(_props: {}) {
             ? 'Pas encore parti'
             : `Jour ${progress} / ${total}`}
         </span>
+      </div>
+
+      <div className="mt-3.5 px-5">
+        <Button
+          variant="soft"
+          onClick={() => push({ kind: 'add-from-photo' })}
+          className="h-12 w-full rounded-2xl text-[15px] font-extrabold"
+        >
+          <Camera />
+          Ajouter depuis une photo
+        </Button>
       </div>
 
       <div className="stagger mt-4 px-5">
