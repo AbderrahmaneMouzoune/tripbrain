@@ -7,14 +7,8 @@ import {
   LocateFixed,
   Navigation,
 } from 'lucide-react'
-import { trackEvent } from '@/lib/analytics/client'
-import {
-  getNativeApp,
-  isInsideNativeApp,
-  isNativeApp,
-  openNativeSettings,
-  triggerHaptic,
-} from '@/lib/native-app'
+import { locationProblem, useUserPosition } from '@/hooks/use-user-position'
+import { openNativeSettings, triggerHaptic } from '@/lib/native-app'
 import { useTrip } from '@/components/app/trip-provider'
 import { useAppNav } from '@/components/app/navigation'
 import { Button } from '@/components/ui/button'
@@ -67,9 +61,8 @@ export function MapView(_props: {}) {
   )
   const [selectedStop, setSelectedStop] = useState<number | null>(null)
 
-  const [position, setPosition] = useState<[number, number] | null>(null)
+  const { position, locating, locate } = useUserPosition('map')
   const [recenterToken, setRecenterToken] = useState(0)
-  const [locating, setLocating] = useState(false)
   const [message, setMessage] = useState<{
     text: string
     /** App native : bouton vers les réglages, seuls à rendre la position. */
@@ -118,42 +111,14 @@ export function MapView(_props: {}) {
     )
   }
 
-  const locate = () => {
-    if (!('geolocation' in navigator)) {
-      trackEvent('location_requested', { outcome: 'unavailable' })
-      showMessage('Position indisponible sur cet appareil')
+  const handleLocate = async () => {
+    const outcome = await locate()
+    if (outcome === 'granted') {
+      setRecenterToken((token) => token + 1)
       return
     }
-    setLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      (result) => {
-        setLocating(false)
-        setPosition([result.coords.latitude, result.coords.longitude])
-        setRecenterToken((token) => token + 1)
-        trackEvent('location_requested', { outcome: 'granted' })
-      },
-      (error) => {
-        setLocating(false)
-        const denied = error.code === error.PERMISSION_DENIED
-        trackEvent('location_requested', {
-          outcome: denied ? 'denied' : 'unavailable',
-        })
-        if (!denied) {
-          showMessage('Position introuvable pour le moment')
-        } else if (isInsideNativeApp()) {
-          // Dans l'app, l'autorisation se rend dans les réglages du téléphone.
-          showMessage(
-            getNativeApp()?.platform === 'ios'
-              ? 'Autorisez la localisation dans Réglages → TripBrain'
-              : 'Autorisez la localisation dans les réglages de TripBrain',
-            isNativeApp(),
-          )
-        } else {
-          showMessage('Accès à la position refusé dans le navigateur')
-        }
-      },
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
-    )
+    const problem = locationProblem(outcome)
+    showMessage(problem.text, problem.settings)
   }
 
   const goToDay = (target: number) => {
@@ -302,7 +267,7 @@ export function MapView(_props: {}) {
           <Button
             variant="outline"
             size="icon-round"
-            onClick={locate}
+            onClick={() => void handleLocate()}
             disabled={locating}
             aria-label="Afficher ma position"
             className="border-border bg-card text-primary pointer-events-auto shadow-md"
