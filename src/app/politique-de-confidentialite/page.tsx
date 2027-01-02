@@ -269,6 +269,20 @@ export default function PrivacyPolicyPage() {
         />
       </LegalSection>
 
+      <LegalSection
+        id="assistants-ia"
+        title="Quand tu poses une question à une IA"
+      >
+        <p>
+          Le bouton « C’est quoi ? » d’une activité ouvre ChatGPT (OpenAI),
+          Claude (Anthropic) ou Gemini (Google), selon ton choix, avec une
+          question qui contient le nom de l’activité et la ville. Elle s’affiche
+          avant que tu choisisses, et rien d’autre de ton voyage n’y figure.{' '}
+          {product.name} ne reçoit ni la question ni la réponse : c’est la
+          politique de confidentialité du service ouvert qui s’applique.
+        </p>
+      </LegalSection>
+
       <LegalSection id="mesure-audience" title="Mesure d’audience">
         <p>
           Pour savoir quels écrans servent vraiment et où le parcours coince,{' '}

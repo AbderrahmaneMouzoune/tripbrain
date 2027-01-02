@@ -17,6 +17,7 @@ import {
   openDirections,
   useApplePlatform,
 } from '@/components/day/day-ui'
+import { AskAiButton } from '@/components/day/ask-ai'
 import { FoodList, TipsList } from '@/components/day/day-sections'
 
 function shortAddress(address: string | undefined): string | undefined {
@@ -91,6 +92,15 @@ export function DayTimeline({
         const name = activity.name || 'Activité sans nom'
         const open = () =>
           push({ kind: 'activity', dayIndex, activityId: activity.id })
+        const askAi = (className: string) => (
+          <AskAiButton
+            activity={activity}
+            city={day.city}
+            surface="day"
+            onCopy={editor.copyText}
+            className={className}
+          />
+        )
         const settled = status !== 'planned'
         const url = isNext ? directionsUrl(activity, apple) : null
         const meta = [
@@ -131,13 +141,16 @@ export function DayTimeline({
                   <p className="text-primary-strong text-xs font-black tracking-[0.08em]">
                     PROCHAINE ÉTAPE
                   </p>
-                  <button
-                    type="button"
-                    onClick={open}
-                    className="text-left text-xl leading-[26px] font-black outline-none focus-visible:underline"
-                  >
-                    {name}
-                  </button>
+                  <div className="flex items-start gap-2">
+                    <button
+                      type="button"
+                      onClick={open}
+                      className="min-w-0 flex-1 text-left text-xl leading-[26px] font-black outline-none focus-visible:underline"
+                    >
+                      {name}
+                    </button>
+                    {askAi('-mt-2.5 -mr-2')}
+                  </div>
                   {meta.length > 0 && (
                     <p className="text-muted-foreground text-sm leading-5">
                       {meta.join(' · ')}
@@ -173,35 +186,38 @@ export function DayTimeline({
                   </div>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={open}
-                  className="pressable focus-visible:ring-ring/50 mb-3 flex min-h-11 min-w-0 flex-1 flex-col rounded-xl text-left outline-none focus-visible:ring-[3px]"
-                >
-                  <span
-                    className={cn(
-                      'text-base leading-[22px] font-extrabold',
-                      settled && 'text-muted-foreground font-bold',
-                      status === 'skipped' && 'line-through',
-                    )}
+                <>
+                  <button
+                    type="button"
+                    onClick={open}
+                    className="pressable focus-visible:ring-ring/50 mb-3 flex min-h-11 min-w-0 flex-1 flex-col rounded-xl text-left outline-none focus-visible:ring-[3px]"
                   >
-                    {name}
-                  </span>
-                  {(meta.length > 0 ||
-                    (!settled && activity.reservationRequired === true)) && (
-                    <span className="text-muted-foreground text-sm leading-5">
-                      {meta.join(' · ')}
-                      {!settled && activity.reservationRequired === true && (
-                        <>
-                          {meta.length > 0 ? ' · ' : ''}
-                          <span className="text-secondary-strong font-extrabold">
-                            à réserver
-                          </span>
-                        </>
+                    <span
+                      className={cn(
+                        'text-base leading-[22px] font-extrabold',
+                        settled && 'text-muted-foreground font-bold',
+                        status === 'skipped' && 'line-through',
                       )}
+                    >
+                      {name}
                     </span>
-                  )}
-                </button>
+                    {(meta.length > 0 ||
+                      (!settled && activity.reservationRequired === true)) && (
+                      <span className="text-muted-foreground text-sm leading-5">
+                        {meta.join(' · ')}
+                        {!settled && activity.reservationRequired === true && (
+                          <>
+                            {meta.length > 0 ? ' · ' : ''}
+                            <span className="text-secondary-strong font-extrabold">
+                              à réserver
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    )}
+                  </button>
+                  {askAi('-mt-2')}
+                </>
               )}
             </li>
           </QuickActionsTarget>
