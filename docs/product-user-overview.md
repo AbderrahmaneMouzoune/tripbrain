@@ -182,6 +182,12 @@ comme « Xiaolongbao (小笼包) Shanghai ».
 
 Une astuce le rappelle la premiere fois, puis disparait des que le geste a servi.
 
+### « C'est quoi ? » : demander a une IA
+
+A cote de chaque activite, un bouton « ? » prepare une question (nom de l'activite et ville)
+et l'ouvre dans ChatGPT, Claude ou Gemini. La question est aussi copiee : Gemini ne sait pas
+la recevoir par un lien, il faut l'y coller. Il faut une connexion internet.
+
 ### Carte du voyage
 
 Tu peux visualiser ton parcours sur une carte.
