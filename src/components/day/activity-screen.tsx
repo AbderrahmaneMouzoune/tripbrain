@@ -8,7 +8,6 @@ import {
   ExternalLink,
   Lightbulb,
   Link as LinkIcon,
-  Map as MapIcon,
   MapPin,
   Navigation,
   Pencil,
@@ -20,7 +19,6 @@ import {
   useScreenStatusBar,
   type ScreenProps,
 } from '@/components/app/screen-props'
-import { useTrip } from '@/components/app/trip-provider'
 import { useAppNav } from '@/components/app/navigation'
 import { MobileScreen } from '@/components/mobile/mobile-screen'
 import { Button } from '@/components/ui/button'
@@ -42,6 +40,7 @@ import {
   openDirections,
   useApplePlatform,
 } from '@/components/day/day-ui'
+import { ActivityMap } from '@/components/map/activity-map'
 import { focusActivityOnMap } from '@/components/map/map-view'
 import { PhoneText } from '@/components/phone-text'
 
@@ -60,7 +59,6 @@ const HERO_HEIGHT = 206
 
 /** Fiche d'une activité : tout ce qu'on sait, et y aller. */
 export function ActivityScreen({ screen, onClose }: ScreenProps<'activity'>) {
-  const { itinerary } = useTrip()
   const { selectDay, setTab } = useAppNav()
   const apple = useApplePlatform()
   const editor = useDayEditor(screen.dayIndex)
@@ -301,8 +299,17 @@ export function ActivityScreen({ screen, onClose }: ScreenProps<'activity'>) {
             </div>
           )}
 
-          <div className="mt-1 flex justify-between">
-            {activity.address ? (
+          {activity.coordinates?.length === 2 && (
+            <ActivityMap
+              coordinates={activity.coordinates}
+              label={String(index + 1)}
+              name={activity.name}
+              onOpen={showOnMap}
+            />
+          )}
+
+          <div className="mt-1 flex">
+            {activity.address && (
               <button
                 type="button"
                 onClick={() =>
@@ -312,18 +319,6 @@ export function ActivityScreen({ screen, onClose }: ScreenProps<'activity'>) {
               >
                 <Copy className="size-[18px]" aria-hidden />
                 Copier l’adresse
-              </button>
-            ) : (
-              <span />
-            )}
-            {activity.coordinates && itinerary.length > 0 && (
-              <button
-                type="button"
-                onClick={showOnMap}
-                className="text-primary flex min-h-11 items-center gap-1.5 px-2 text-[15px] font-extrabold"
-              >
-                <MapIcon className="size-[18px]" aria-hidden />
-                Voir sur la carte
               </button>
             )}
           </div>
